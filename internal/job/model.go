@@ -7,13 +7,13 @@ import (
 )
 
 type Job struct {
-	ID        int
-	Type      JobType
-	Payload   json.RawMessage
-	Status    Status
-	RunAt     time.Time
-	Attempts  int
-	CreatedAt time.Time
+	ID        int             `json:"id"`
+	Type      JobType         `json:"type"`
+	Payload   json.RawMessage `json:"payload"`
+	Status    Status          `json:"status"`
+	RunAt     time.Time       `json:"run_at"`
+	Attempts  int             `json:"attempts"`
+	CreatedAt time.Time       `json:"created_at"`
 }
 
 type JobInput struct {
@@ -53,4 +53,15 @@ func isValidRunAt(runAt time.Time) error {
 		return errors.New("Invalid run at")
 	}
 	return nil
+}
+
+func IsValidNextStatus(currentStatus Status, nextStatus Status) bool {
+	switch currentStatus {
+	case StatusPending:
+		return nextStatus == StatusRunning
+	case StatusRunning:
+		return nextStatus == StatusCompleted || nextStatus == StatusFailed
+	}
+
+	return false
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/faiq-ali24/distributed-job-scheduler/internal/application"
@@ -54,4 +55,25 @@ func (h *ApiHandler) createJob(w http.ResponseWriter, r *http.Request) {
 		"id":      newJob.ID,
 		"success": true,
 	})
+}
+
+func (h *ApiHandler) getJob(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	jobFound, found := h.jobServiceRef.GetJob(id)
+
+	if !found {
+		http.Error(w, "Job not Found", http.StatusNotFound)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+
+	json.NewEncoder(w).Encode(jobFound)
 }

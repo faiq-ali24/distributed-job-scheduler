@@ -29,3 +29,7 @@ func NewJobService(jobStore *store.Store) *JobService {
 		storeRef: jobStore,
 	}
 }
+
+func (js *JobService) GetJob(id int) (job.Job, bool) {
+	return js.storeRef.GetJob(id)
+}
