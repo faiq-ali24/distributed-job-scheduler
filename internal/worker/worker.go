@@ -5,12 +5,18 @@ import (
 	"log"
 	"time"
 
-	"github.com/faiq-ali24/distributed-job-scheduler/internal/handlers"
-	"github.com/faiq-ali24/distributed-job-scheduler/internal/store"
+	"github.com/faiq-ali24/distributed-job-scheduler/internal/job"
+	"github.com/faiq-ali24/distributed-job-scheduler/internal/jobdefs"
 )
 
+type JobClaimer interface {
+	ClaimNextJob() (job.Job, error)
+	FailJob(id int) error
+	CompleteJob(id int) error
+}
+
 type Worker struct {
-	storeRef *store.Store
+	jobClaimer JobClaimer
 }
 
 func (w *Worker) Run(stopCtx context.Context) {
@@ -33,7 +39,7 @@ func (w *Worker) Run(stopCtx context.Context) {
 }
 
 func (w *Worker) ExecuteJob() bool {
-	jobToExecute, err := w.storeRef.ClaimNextJob()
+	jobToExecute, err := w.jobClaimer.ClaimNextJob()
 
 	if err != nil {
 		return false
@@ -41,11 +47,11 @@ func (w *Worker) ExecuteJob() bool {
 
 	var transitionError error = nil
 
-	if err := handlers.ExecuteHandler(jobToExecute.Type, jobToExecute.Payload); err != nil {
-		transitionError = w.storeRef.FailJob(jobToExecute.ID)
+	if err := jobdefs.Execute(jobToExecute.Type, jobToExecute.Payload); err != nil {
+		transitionError = w.jobClaimer.FailJob(jobToExecute.ID)
 		log.Printf("Job execution failed: %v -- %v", jobToExecute.Type, err)
 	} else {
-		transitionError = w.storeRef.CompleteJob(jobToExecute.ID)
+		transitionError = w.jobClaimer.CompleteJob(jobToExecute.ID)
 	}
 	if transitionError != nil {
 		log.Printf("Error transitioning: %v -- ID: %v", transitionError.Error(), jobToExecute.ID)
@@ -54,8 +60,8 @@ func (w *Worker) ExecuteJob() bool {
 	return true
 }
 
-func NewWorker(jobStore *store.Store) *Worker {
+func NewWorker(jobClaimer JobClaimer) *Worker {
 	return &Worker{
-		storeRef: jobStore,
+		jobClaimer: jobClaimer,
 	}
 }

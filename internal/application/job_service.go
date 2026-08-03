@@ -1,13 +1,17 @@
 package application
 
 import (
-	"github.com/faiq-ali24/distributed-job-scheduler/internal/handlers"
 	"github.com/faiq-ali24/distributed-job-scheduler/internal/job"
-	"github.com/faiq-ali24/distributed-job-scheduler/internal/store"
+	"github.com/faiq-ali24/distributed-job-scheduler/internal/jobdefs"
 )
 
+type JobRepository interface {
+	AddJob(job.JobInput) job.Job
+	GetJob(id int) (job.Job, bool)
+}
+
 type JobService struct {
-	storeRef *store.Store
+	jobStore JobRepository
 }
 
 func (js *JobService) ValidateAndCreateJob(jobInput job.JobInput) (job.Job, error) {
@@ -15,21 +19,21 @@ func (js *JobService) ValidateAndCreateJob(jobInput job.JobInput) (job.Job, erro
 		return job.Job{}, err
 	}
 
-	if err := handlers.IsValidPayload(jobInput.Type, jobInput.Payload); err != nil {
+	if err := jobdefs.ValidatePayload(jobInput.Type, jobInput.Payload); err != nil {
 		return job.Job{}, err
 	}
 
-	newJob := js.storeRef.AddJob(jobInput)
+	newJob := js.jobStore.AddJob(jobInput)
 
 	return newJob, nil
 }
 
-func NewJobService(jobStore *store.Store) *JobService {
+func NewJobService(jobRepo JobRepository) *JobService {
 	return &JobService{
-		storeRef: jobStore,
+		jobStore: jobRepo,
 	}
 }
 
 func (js *JobService) GetJob(id int) (job.Job, bool) {
-	return js.storeRef.GetJob(id)
+	return js.jobStore.GetJob(id)
 }

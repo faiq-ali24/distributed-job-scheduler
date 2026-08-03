@@ -3,6 +3,7 @@ package job
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -41,7 +42,7 @@ func IsValidJob(job JobInput) error {
 }
 
 func isValidType(jobType JobType) error {
-	if jobType != PrintMessage {
+	if strings.TrimSpace(string(jobType)) == "" {
 		return errors.New("Invalid job type")
 	}
 
