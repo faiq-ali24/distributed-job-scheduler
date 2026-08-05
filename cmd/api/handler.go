@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
-	"time"
 
 	"github.com/faiq-ali24/distributed-job-scheduler/internal/application"
 	"github.com/faiq-ali24/distributed-job-scheduler/internal/job"
@@ -20,14 +19,8 @@ func NewHandler(jobService *application.JobService) *ApiHandler {
 	}
 }
 
-type JobRequest struct {
-	Type    job.JobType     `json:"type"`
-	Payload json.RawMessage `json:"payload"`
-	RunAt   time.Time       `json:"run_at"`
-}
-
 func (h *ApiHandler) createJob(w http.ResponseWriter, r *http.Request) {
-	var request JobRequest
+	var request CreateJobRequest
 
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
@@ -51,9 +44,8 @@ func (h *ApiHandler) createJob(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 
-	json.NewEncoder(w).Encode(map[string]any{
-		"id":      newJob.ID,
-		"success": true,
+	json.NewEncoder(w).Encode(CreateJobResponse{
+		ID: newJob.ID,
 	})
 }
 
@@ -72,8 +64,16 @@ func (h *ApiHandler) getJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	jobToReturn := GetJobResponse{
+		ID:      jobFound.ID,
+		Status:  jobFound.Status,
+		Type:    jobFound.Type,
+		Payload: jobFound.Payload,
+		RunAt:   jobFound.RunAt,
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 
-	json.NewEncoder(w).Encode(jobFound)
+	json.NewEncoder(w).Encode(jobToReturn)
 }
