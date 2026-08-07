@@ -10,7 +10,8 @@ import (
 )
 
 type Store struct {
-	jobs   []job.Job
+	jobs []job.Job
+	// TODO(post-db): Replace process-local sequential IDs with database-backed, non-enumerable identifiers.
 	jobsId int
 	mu     sync.Mutex
 }

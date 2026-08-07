@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/faiq-ali24/distributed-job-scheduler/internal/application"
-	"github.com/faiq-ali24/distributed-job-scheduler/internal/store"
+	store "github.com/faiq-ali24/distributed-job-scheduler/internal/store/memory"
 	"github.com/faiq-ali24/distributed-job-scheduler/internal/worker"
 )
 
@@ -21,9 +21,11 @@ func main() {
 	worker := worker.NewWorker(jobStore)
 
 	mux := http.NewServeMux()
+	// TODO(post-db): Add authentication and per-job authorization around the job routes.
 	mux.HandleFunc("POST /jobs", handler.createJob)
 	mux.HandleFunc("GET /jobs/{id}", handler.getJob)
 
+	// TODO(post-db): Configure read-header, read, write, and idle timeouts for untrusted clients.
 	server := http.Server{
 		Addr:    ":8080",
 		Handler: mux,

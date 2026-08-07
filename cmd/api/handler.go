@@ -22,6 +22,7 @@ func NewHandler(jobService *application.JobService) *ApiHandler {
 func (h *ApiHandler) createJob(w http.ResponseWriter, r *http.Request) {
 	var request CreateJobRequest
 
+	// TODO(post-db): Limit the request body size and reject trailing JSON after the first request object.
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&request); err != nil {
@@ -44,12 +45,14 @@ func (h *ApiHandler) createJob(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 
+	// TODO(post-db): Handle and log response encoding failures.
 	json.NewEncoder(w).Encode(CreateJobResponse{
 		ID: newJob.ID,
 	})
 }
 
 func (h *ApiHandler) getJob(w http.ResponseWriter, r *http.Request) {
+	// TODO(post-db): Reject zero and negative job IDs as invalid requests.
 	id, err := strconv.Atoi(r.PathValue("id"))
 
 	if err != nil {
@@ -64,6 +67,7 @@ func (h *ApiHandler) getJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// TODO(post-db): Return only explicitly public fields and avoid exposing the raw job payload by default.
 	jobToReturn := GetJobResponse{
 		ID:      jobFound.ID,
 		Status:  jobFound.Status,
@@ -75,5 +79,6 @@ func (h *ApiHandler) getJob(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 
+	// TODO(post-db): Handle and log response encoding failures.
 	json.NewEncoder(w).Encode(jobToReturn)
 }

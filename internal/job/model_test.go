@@ -33,17 +33,25 @@ func TestIsValidJob(t *testing.T) {
 			},
 		},
 		{
-			name: "unsupported type",
+			name: "non-empty type is syntactically valid",
 			input: JobInput{
 				Type:    JobType("send_email"),
+				Payload: payload,
+				RunAt:   futureRunAt,
+			},
+		},
+		{
+			name: "missing type",
+			input: JobInput{
 				Payload: payload,
 				RunAt:   futureRunAt,
 			},
 			wantErr: true,
 		},
 		{
-			name: "missing type",
+			name: "whitespace-only type",
 			input: JobInput{
+				Type:    JobType("   "),
 				Payload: payload,
 				RunAt:   futureRunAt,
 			},
