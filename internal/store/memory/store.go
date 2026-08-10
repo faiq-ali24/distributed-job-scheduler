@@ -1,29 +1,36 @@
 package store
 
 import (
-	"errors"
+	"context"
 	"sort"
 	"sync"
 	"time"
 
 	"github.com/faiq-ali24/distributed-job-scheduler/internal/job"
+	"github.com/google/uuid"
 )
 
 type Store struct {
 	jobs []job.Job
-	// TODO(post-db): Replace process-local sequential IDs with database-backed, non-enumerable identifiers.
-	jobsId int
-	mu     sync.Mutex
+	mu   sync.Mutex
 }
 
-func (JobStore *Store) AddJob(jobToAdd job.JobInput) job.Job {
+func (JobStore *Store) AddJob(ctx context.Context, jobToAdd job.JobInput) (job.Job, error) {
+	if err := ctx.Err(); err != nil {
+		return job.Job{}, err
+	}
+
 	JobStore.mu.Lock()
 	defer JobStore.mu.Unlock()
 
-	JobStore.jobsId = JobStore.jobsId + 1
+	if err := ctx.Err(); err != nil {
+		return job.Job{}, err
+	}
+
+	nextJobID := uuid.New()
 
 	newJob := job.Job{
-		ID:        JobStore.jobsId,
+		ID:        nextJobID,
 		Type:      jobToAdd.Type,
 		Payload:   jobToAdd.Payload,
 		RunAt:     jobToAdd.RunAt,
@@ -33,7 +40,7 @@ func (JobStore *Store) AddJob(jobToAdd job.JobInput) job.Job {
 	}
 
 	JobStore.jobs = append(JobStore.jobs, newJob)
-	return newJob
+	return newJob, nil
 }
 
 func NewStore() *Store {
@@ -42,22 +49,38 @@ func NewStore() *Store {
 	}
 }
 
-func (s *Store) GetJob(id int) (job.Job, bool) {
+func (s *Store) GetJob(ctx context.Context, id uuid.UUID) (job.Job, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return job.Job{}, false, err
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	if err := ctx.Err(); err != nil {
+		return job.Job{}, false, err
+	}
 
 	for _, currJob := range s.jobs {
 		if currJob.ID == id {
-			return currJob, true
+			return currJob, true, nil
 		}
 	}
 
-	return job.Job{}, false
+	return job.Job{}, false, nil
 }
 
-func (s *Store) ClaimNextJob() (job.Job, error) {
+func (s *Store) ClaimNextJob(ctx context.Context) (job.Job, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return job.Job{}, false, err
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	if err := ctx.Err(); err != nil {
+		return job.Job{}, false, err
+	}
 
 	filteredJobs := make([]job.Job, 0)
 
@@ -79,14 +102,22 @@ func (s *Store) ClaimNextJob() (job.Job, error) {
 		jobToReturn, err = s.updateJobStatus(filteredJobs[0].ID, job.StatusRunning)
 		jobToReturn.Attempts++
 	} else {
-		err = errors.New("No Pending jobs")
+		return job.Job{}, false, nil
 	}
-	return *jobToReturn, err
+	return *jobToReturn, true, err
 }
 
-func (s *Store) CompleteJob(id int) error {
+func (s *Store) CompleteJob(ctx context.Context, id uuid.UUID) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 
 	_, err := s.updateJobStatus(id, job.StatusCompleted)
 	if err != nil {
@@ -96,9 +127,17 @@ func (s *Store) CompleteJob(id int) error {
 	return nil
 }
 
-func (s *Store) FailJob(id int) error {
+func (s *Store) FailJob(ctx context.Context, id uuid.UUID) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 
 	_, err := s.updateJobStatus(id, job.StatusFailed)
 	if err != nil {
@@ -108,15 +147,15 @@ func (s *Store) FailJob(id int) error {
 	return nil
 }
 
-func (s *Store) updateJobStatus(id int, jobNextStatus job.Status) (*job.Job, error) {
+func (s *Store) updateJobStatus(id uuid.UUID, jobNextStatus job.Status) (*job.Job, error) {
 	jobToUpdate, found := s.findJobByID(id)
 
 	if !found {
-		return jobToUpdate, errors.New("No job found")
+		return jobToUpdate, job.ErrTransitionRejected
 	}
 
 	if !job.IsValidNextStatus(jobToUpdate.Status, jobNextStatus) {
-		return jobToUpdate, errors.New("Invalid Status")
+		return jobToUpdate, job.ErrTransitionRejected
 	}
 
 	jobToUpdate.Status = jobNextStatus
@@ -124,7 +163,7 @@ func (s *Store) updateJobStatus(id int, jobNextStatus job.Status) (*job.Job, err
 	return jobToUpdate, nil
 }
 
-func (s *Store) findJobByID(id int) (*job.Job, bool) {
+func (s *Store) findJobByID(id uuid.UUID) (*job.Job, bool) {
 	var jobFound *job.Job
 	var found bool = false
 

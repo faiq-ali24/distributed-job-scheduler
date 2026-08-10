@@ -2,11 +2,13 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
+	"log"
 	"net/http"
-	"strconv"
 
 	"github.com/faiq-ali24/distributed-job-scheduler/internal/application"
 	"github.com/faiq-ali24/distributed-job-scheduler/internal/job"
+	"github.com/google/uuid"
 )
 
 type ApiHandler struct {
@@ -26,6 +28,7 @@ func (h *ApiHandler) createJob(w http.ResponseWriter, r *http.Request) {
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&request); err != nil {
+		log.Println("error while decoding body: %v", err)
 		http.Error(w, "invalid body", http.StatusBadRequest)
 		return
 	}
@@ -35,10 +38,16 @@ func (h *ApiHandler) createJob(w http.ResponseWriter, r *http.Request) {
 		Payload: request.Payload,
 		RunAt:   request.RunAt,
 	}
+	ctx := r.Context()
+	newJob, err := h.jobServiceRef.ValidateAndCreateJob(ctx, jobInput)
 
-	newJob, err := h.jobServiceRef.ValidateAndCreateJob(jobInput)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		if errors.Is(err, application.ErrInvalidJob) {
+			http.Error(w, application.ErrInvalidJob.Error(), http.StatusBadRequest)
+		} else {
+			log.Printf("error while creating a job %v", err)
+			http.Error(w, "Something went wrong", http.StatusInternalServerError)
+		}
 		return
 	}
 
@@ -52,15 +61,20 @@ func (h *ApiHandler) createJob(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ApiHandler) getJob(w http.ResponseWriter, r *http.Request) {
-	// TODO(post-db): Reject zero and negative job IDs as invalid requests.
-	id, err := strconv.Atoi(r.PathValue("id"))
+	id, err := uuid.Parse(r.PathValue("id"))
 
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	if err != nil || id == uuid.Nil {
+		http.Error(w, "invalid job ID", http.StatusBadRequest)
 		return
 	}
+	ctx := r.Context()
+	jobFound, found, err := h.jobServiceRef.GetJob(ctx, id)
 
-	jobFound, found := h.jobServiceRef.GetJob(id)
+	if err != nil {
+		log.Printf("%v", err)
+		http.Error(w, "Something went wrong", http.StatusInternalServerError)
+		return
+	}
 
 	if !found {
 		http.Error(w, "Job not Found", http.StatusNotFound)
