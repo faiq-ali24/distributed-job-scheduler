@@ -14,7 +14,6 @@ import (
 	"github.com/faiq-ali24/distributed-job-scheduler/internal/application"
 	"github.com/faiq-ali24/distributed-job-scheduler/internal/database"
 	store "github.com/faiq-ali24/distributed-job-scheduler/internal/store/postgres"
-	"github.com/faiq-ali24/distributed-job-scheduler/internal/worker"
 )
 
 func runApp() error {
@@ -38,7 +37,6 @@ func runApp() error {
 	jobStore := store.NewStore(db)
 	jobService := application.NewJobService(jobStore)
 	handler := NewHandler(jobService)
-	worker := worker.NewWorker(jobStore)
 
 	mux := http.NewServeMux()
 	// TODO(post-db): Add authentication and per-job authorization around the job routes.
@@ -51,7 +49,6 @@ func runApp() error {
 		Handler: mux,
 	}
 
-	workerDone := make(chan int)
 	serverErr := make(chan error, 1)
 
 	go func() {
@@ -60,13 +57,6 @@ func runApp() error {
 		if err != nil && err != http.ErrServerClosed {
 			serverErr <- err
 		}
-	}()
-
-	workerCtx, workerCancel := context.WithCancel(context.Background())
-
-	go func() {
-		worker.Run(workerCtx)
-		close(workerDone)
 	}()
 
 	ctx, stop := signal.NotifyContext(
@@ -85,8 +75,6 @@ func runApp() error {
 		appErr = err
 	}
 
-	workerCancel()
-
 	shutdownCtx, shutdownDone := context.WithTimeout(
 		context.Background(),
 		5*time.Second,
@@ -104,20 +92,6 @@ func runApp() error {
 	}
 
 	log.Println("server stopped")
-
-	workerStopTimeoutCtx, workerStopTimeoutCancel := context.WithTimeout(
-		context.Background(),
-		10*time.Second,
-	)
-	defer workerStopTimeoutCancel()
-
-	select {
-	case <-workerStopTimeoutCtx.Done():
-		log.Println("worker Stop Timed out")
-		appErr = errors.New("worker Stop Timed out")
-	case <-workerDone:
-		log.Println("Worker Stopped")
-	}
 
 	return appErr
 }

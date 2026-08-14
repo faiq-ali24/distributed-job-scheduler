@@ -29,7 +29,16 @@ From the root:
 - `set -a`
 - `source .env`
 - `set +a`
+
+To start the HTTP server:
+
 - `go run ./cmd/api`
+
+To start a worker:
+
+- `go run ./cmd/worker`
+
+Multiple workers can be started by running the same worker command in separate terminals.
 
 ## Database development
 - Requires sqlc `v1.31.1`
