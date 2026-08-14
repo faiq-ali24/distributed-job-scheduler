@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/faiq-ali24/distributed-job-scheduler/internal/job"
+	"github.com/google/uuid"
 )
 
 type CreateJobRequest struct {
@@ -14,11 +15,11 @@ type CreateJobRequest struct {
 }
 
 type CreateJobResponse struct {
-	ID int `json:"id"`
+	ID uuid.UUID `json:"id"`
 }
 
 type GetJobResponse struct {
-	ID      int             `json:"id"`
+	ID      uuid.UUID       `json:"id"`
 	Status  job.Status      `json:"status"`
 	Type    job.JobType     `json:"type"`
 	Payload json.RawMessage `json:"payload"`

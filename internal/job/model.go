@@ -5,10 +5,12 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 type Job struct {
-	ID        int             `json:"id"`
+	ID        uuid.UUID       `json:"id"`
 	Type      JobType         `json:"type"`
 	Payload   json.RawMessage `json:"payload"`
 	Status    Status          `json:"status"`
