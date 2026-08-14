@@ -16,4 +16,4 @@ CREATE TABLE jobs (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_jobs_run_at ON jobs(run_at) WHERE status = 'Pending';
+CREATE INDEX idx_jobs_run_at_id ON jobs(run_at, id) WHERE status = 'Pending';

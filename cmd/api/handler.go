@@ -28,7 +28,7 @@ func (h *ApiHandler) createJob(w http.ResponseWriter, r *http.Request) {
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&request); err != nil {
-		log.Println("error while decoding body: %v", err)
+		log.Printf("error while decoding body: %v", err)
 		http.Error(w, "invalid body", http.StatusBadRequest)
 		return
 	}
