@@ -1,6 +1,7 @@
 package jobdefs
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log"
@@ -16,8 +17,13 @@ var PrintMessageJob JobDefinition = JobDefinition{
 	Execute:  printMessageHandler,
 }
 
-func PrintMessage(message string) {
+func PrintMessage(stopCtx context.Context, message string) error {
+	if stopCtx.Err() != nil {
+		return stopCtx.Err()
+	}
+
 	log.Println(message)
+	return nil
 }
 
 func isValidPrintMessagePayload(payload json.RawMessage) error {
@@ -33,7 +39,7 @@ func isValidPrintMessagePayload(payload json.RawMessage) error {
 	return nil
 }
 
-func printMessageHandler(payload json.RawMessage) error {
+func printMessageHandler(stopCtx context.Context, payload json.RawMessage) error {
 	var parsedPrintMessagePayload PrintMessagePayload
 
 	if err := json.Unmarshal(payload, &parsedPrintMessagePayload); err != nil {
@@ -44,7 +50,5 @@ func printMessageHandler(payload json.RawMessage) error {
 		return errors.New("Invalid payload")
 	}
 
-	PrintMessage(parsedPrintMessagePayload.Message)
-
-	return nil
+	return PrintMessage(stopCtx, parsedPrintMessagePayload.Message)
 }
