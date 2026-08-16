@@ -10,13 +10,15 @@ import (
 )
 
 type Job struct {
-	ID        uuid.UUID       `json:"id"`
-	Type      JobType         `json:"type"`
-	Payload   json.RawMessage `json:"payload"`
-	Status    Status          `json:"status"`
-	RunAt     time.Time       `json:"run_at"`
-	Attempts  int             `json:"attempts"`
-	CreatedAt time.Time       `json:"created_at"`
+	ID             uuid.UUID       `json:"id"`
+	Type           JobType         `json:"type"`
+	Payload        json.RawMessage `json:"payload"`
+	Status         Status          `json:"status"`
+	RunAt          time.Time       `json:"run_at"`
+	Attempts       int             `json:"attempts"`
+	CreatedAt      time.Time       `json:"created_at"`
+	LeaseToken     uuid.UUID       `json:"lease_token"`
+	LeaseExpiresAt time.Time       `json:"lease_expires_at"`
 }
 
 type JobInput struct {

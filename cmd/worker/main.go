@@ -36,13 +36,13 @@ func runWorker() error {
 	jobStore := store.NewStore(db)
 	workerProc := worker.NewWorker(jobStore)
 
-	workerDone := make(chan struct{})
+	workerResult := make(chan error, 1)
 
 	workerCtx, workerCancel := context.WithCancel(context.Background())
 
 	go func() {
-		workerProc.Run(workerCtx)
-		close(workerDone)
+		err := workerProc.Run(workerCtx)
+		workerResult <- err
 	}()
 
 	ctx, stop := signal.NotifyContext(
@@ -52,12 +52,21 @@ func runWorker() error {
 	)
 	defer stop()
 
-	<-ctx.Done()
+	select {
+	case <-ctx.Done():
+	case err := <-workerResult:
+		workerCancel()
+		if err != nil {
+			log.Printf("error occurred while running a worker cause: %v", err)
+		}
+		log.Println("Worker Stopped")
+		return err
+	}
 	workerCancel()
 
 	workerStopTimeoutCtx, workerStopTimeoutCancel := context.WithTimeout(
 		context.Background(),
-		10*time.Second,
+		20*time.Second,
 	)
 	defer workerStopTimeoutCancel()
 
@@ -65,7 +74,8 @@ func runWorker() error {
 	case <-workerStopTimeoutCtx.Done():
 		log.Println("worker Stop Timed out")
 		workerErr = errors.New("worker Stop Timed out")
-	case <-workerDone:
+	case err := <-workerResult:
+		workerErr = err
 		log.Println("Worker Stopped")
 	}
 

@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -54,8 +55,8 @@ func (s *Store) GetJob(ctx context.Context, id uuid.UUID) (job.Job, bool, error)
 	return convertDBJob(jobFound), true, nil
 }
 
-func (s *Store) ClaimNextJob(ctx context.Context) (job.Job, bool, error) {
-	jobFound, err := s.queries.ClaimNextJob(ctx)
+func (s *Store) ClaimNextJob(ctx context.Context, leaseSeconds int64) (job.Job, bool, error) {
+	jobFound, err := s.queries.ClaimNextJob(ctx, leaseSeconds)
 
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -67,8 +68,21 @@ func (s *Store) ClaimNextJob(ctx context.Context) (job.Job, bool, error) {
 	return convertDBJob(jobFound), true, nil
 }
 
-func (s *Store) CompleteJob(ctx context.Context, id uuid.UUID) error {
-	updateCount, err := s.queries.CompleteJob(ctx, id)
+func (s *Store) RenewLeasedJob(ctx context.Context, id uuid.UUID, leaseToken uuid.UUID, leaseSeconds int64) error {
+	updateCount, err := s.queries.RenewLeasedJob(ctx, sqlcgen.RenewLeasedJobParams{ID: id, LeaseToken: pgtype.UUID{Bytes: leaseToken, Valid: true}, LeaseSeconds: leaseSeconds})
+
+	if err != nil {
+		return err
+	}
+
+	if updateCount != 1 {
+		return job.ErrRenewLeaseLost
+	}
+	return nil
+}
+
+func (s *Store) CompleteJob(ctx context.Context, id uuid.UUID, leaseToken uuid.UUID) error {
+	updateCount, err := s.queries.CompleteJob(ctx, sqlcgen.CompleteJobParams{ID: id, LeaseToken: pgtype.UUID{Bytes: leaseToken, Valid: true}})
 
 	if err != nil {
 		return err
@@ -80,8 +94,8 @@ func (s *Store) CompleteJob(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
-func (s *Store) FailJob(ctx context.Context, id uuid.UUID) error {
-	updateCount, err := s.queries.FailJob(ctx, id)
+func (s *Store) FailJob(ctx context.Context, id uuid.UUID, leaseToken uuid.UUID) error {
+	updateCount, err := s.queries.FailJob(ctx, sqlcgen.FailJobParams{ID: id, LeaseToken: pgtype.UUID{Bytes: leaseToken, Valid: true}})
 
 	if err != nil {
 		return err
@@ -94,13 +108,26 @@ func (s *Store) FailJob(ctx context.Context, id uuid.UUID) error {
 }
 
 func convertDBJob(jobToConvert sqlcgen.Job) job.Job {
+	var jobLeaseToken uuid.UUID = uuid.Nil
+	var jobLeaseExpiresAt time.Time = time.Time{}
+
+	if jobToConvert.LeaseToken.Valid {
+		jobLeaseToken = jobToConvert.LeaseToken.Bytes
+	}
+
+	if jobToConvert.LeaseExpiresAt.Valid {
+		jobLeaseExpiresAt = jobToConvert.LeaseExpiresAt.Time
+	}
+
 	return job.Job{
-		ID:        jobToConvert.ID,
-		Type:      job.JobType(jobToConvert.Type),
-		Payload:   jobToConvert.Payload,
-		Status:    job.Status(jobToConvert.Status),
-		RunAt:     jobToConvert.RunAt.Time,
-		Attempts:  int(jobToConvert.Attempts),
-		CreatedAt: jobToConvert.CreatedAt.Time,
+		ID:             jobToConvert.ID,
+		Type:           job.JobType(jobToConvert.Type),
+		Payload:        jobToConvert.Payload,
+		Status:         job.Status(jobToConvert.Status),
+		RunAt:          jobToConvert.RunAt.Time,
+		Attempts:       int(jobToConvert.Attempts),
+		CreatedAt:      jobToConvert.CreatedAt.Time,
+		LeaseToken:     jobLeaseToken,
+		LeaseExpiresAt: jobLeaseExpiresAt,
 	}
 }

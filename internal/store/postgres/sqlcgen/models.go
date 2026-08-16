@@ -12,11 +12,13 @@ import (
 )
 
 type Job struct {
-	ID        uuid.UUID
-	Type      string
-	Payload   json.RawMessage
-	Status    string
-	RunAt     pgtype.Timestamptz
-	Attempts  int32
-	CreatedAt pgtype.Timestamptz
+	ID             uuid.UUID
+	Type           string
+	Payload        json.RawMessage
+	Status         string
+	RunAt          pgtype.Timestamptz
+	Attempts       int32
+	CreatedAt      pgtype.Timestamptz
+	LeaseToken     pgtype.UUID
+	LeaseExpiresAt pgtype.Timestamptz
 }
